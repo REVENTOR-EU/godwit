@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/godwit-email/godwit/backend/conn"
 	"github.com/godwit-email/godwit/core/auth"
 )
 
@@ -37,6 +38,12 @@ type OAuthClient struct {
 	AddressBook int64 // reauthorizing: the client that address book was added with, if any
 }
 
+// tokenClient is the client for OAuth token endpoints: through the user's
+// proxy, as mail goes. http.DefaultClient reads only *_PROXY variables, so
+// with a system proxy alone the browser signed in but the code exchange and
+// refreshes went direct (#909).
+func tokenClient() *http.Client { return &http.Client{Transport: conn.HTTPTransport()} }
+
 // BeginOAuth starts an authorization flow for the provider, with client when it
 // is not zero, and returns its ID and the URL to open in the browser. The flow
 // ends after auth.FlowTimeout.
@@ -59,9 +66,9 @@ func (s *Service) BeginOAuth(ctx context.Context, providerID, loginHint string, 
 	}
 	var f flow
 	if cfg.DeviceURL != "" {
-		f, err = auth.StartDevice(ctx, cfg, http.DefaultClient)
+		f, err = auth.StartDevice(ctx, cfg, tokenClient())
 	} else {
-		f, err = auth.StartFlow(cfg, loginHint, http.DefaultClient)
+		f, err = auth.StartFlow(cfg, loginHint, tokenClient())
 	}
 	if err != nil {
 		return "", "", err
