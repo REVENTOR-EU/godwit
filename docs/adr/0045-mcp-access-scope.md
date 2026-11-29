@@ -120,7 +120,7 @@ status: proposed
 5. **写操作**：`create_draft` 不带 `account_id` 且默认账户在范围外时，返回「no default account」；回复范围外的邮件、`update_draft` 改成范围外的发件账户、`send_draft` 和 `add_draft_image` 指向范围外的草稿、`set_reply_deadline` 指向范围外的会话，都和不存在一样，且什么都没写。
 6. **联系人**：只在 B 的邮件里出现过的地址，`search_contacts` 搜不到；绑在 B 上的通讯录和不绑账户的通讯录在设了范围时都不出现。
 7. **审计**：`full` 调用 `SetMCPScope` 放宽时写一行审计，收窄不写；`ui` 角色不写；`mcp` 调用 `SetMCPScope` 被拒（`rpcbind/testdata/full_methods.txt` 列入、`mcpMethods` 不含）。
-8. **设置页**（`app/settings_test.go` 的现有接缝）：切到「选定的账户」、勾选账户和文件夹后保存，`SetMCPScope` 收到对应的范围；重新打开设置页显示保存的范围；提示文案在。
+8. **设置页**（`app/settings_test.go` 的现有接缝）：详情页切到「选定的邮件」时所有账户勾成「整个账户」；勾选账户、文件夹和标签后 `SetMCPScope` 收到对应的范围，本机 API 页的概要随之变化；一个都没勾时显示警告且范围为空而不是全部；在「全部邮件」下从账户页关掉一个账户，范围变成其余账户整个给，撤销后回到「全部邮件」；范围已限定时添加账户，不勾就不在范围内；提示文案在。
 
 ## 需要维护者拍板的问题
 
