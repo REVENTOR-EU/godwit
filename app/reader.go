@@ -2506,7 +2506,7 @@ func (r *reader) unsubInline(c *ui.Context, id int64, b *msgBody) {
 	if id != r.unsubMessage() || b == nil {
 		return
 	}
-	if b.unsubbing {
+	if r.isUnsubscribing(id, b) {
 		kit.Spinner(c)
 		return
 	}
@@ -2930,11 +2930,15 @@ func (r *reader) unsubMessage() int64 {
 	return 0
 }
 
+func (r *reader) isUnsubscribing(id int64, b *msgBody) bool {
+	return (b != nil && b.unsubbing) || (r.p != nil && r.p.unsubbing[id])
+}
+
 // unsubscribe is a message's 退订, by its headers: one-click asks first, a
 // web page opens after the link confirmation, a mailto drafts.
 func (r *reader) unsubscribe(id int64) {
 	b := r.bodies[id]
-	if b == nil || b.unsubbing {
+	if b == nil || r.isUnsubscribing(id, b) {
 		return
 	}
 	switch b.unsub.Method {
@@ -2952,7 +2956,7 @@ func (r *reader) unsubscribe(id int64) {
 // compose window, never sent.
 func (r *reader) sendUnsubscribe(id int64) {
 	a, b := r.p.a, r.bodies[id]
-	if b == nil || b.unsubbing {
+	if b == nil || r.isUnsubscribing(id, b) {
 		return
 	}
 	b.unsubbing = true
@@ -3098,7 +3102,7 @@ func (r *reader) senderMenu(c *ui.Context, m *ui.Menu, addr, target string, msgI
 		c.WriteClipboard(target)
 		r.p.a.toast(i18n.T("reader.address_copied"))
 	}
-	if b := r.bodies[msgID]; b != nil && b.unsub.Method != "" && !b.unsubbing {
+	if b := r.bodies[msgID]; b != nil && b.unsub.Method != "" && !r.isUnsubscribing(msgID, b) {
 		if m.Item(i18n.T("reader.unsubscribe")).Icon(menuIcon("mail-forbid")).Chosen() {
 			r.unsubscribe(msgID)
 		}
