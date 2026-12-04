@@ -3,6 +3,7 @@ package mail
 import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+	"slices"
 	"strings"
 )
 
@@ -11,6 +12,28 @@ import (
 // to make that decision, then the ordinary compose sanitizer removes it.
 func ProjectQuoteImages(src string, cids map[string]bool) string {
 	return SanitizeDraft(WithoutHiddenQuoteImages(inlineStyles(src, true)), cids)
+}
+
+// quoteVisibilityValue recognizes the supported display/visibility grammar.
+// Unknown syntax is ignored, just as invalid declarations are by a browser;
+// this deliberately cannot turn a preceding hidden declaration into visible.
+func quoteVisibilityValue(prop, v string) bool {
+	if slices.Contains([]string{"inherit", "initial", "unset", "revert", "revert-layer"}, v) {
+		return true
+	}
+	if prop == "visibility" {
+		return v == "visible" || v == "hidden" || v == "collapse"
+	}
+	return slices.Contains([]string{
+		"none", "contents", "block", "inline", "inline-block", "flow-root",
+		"flex", "inline-flex", "grid", "inline-grid", "table", "inline-table",
+		"table-row-group", "table-header-group", "table-footer-group", "table-row",
+		"table-cell", "table-column-group", "table-column", "table-caption", "list-item",
+		"block flow", "inline flow", "block flow-root", "inline flow-root",
+		"block flex", "inline flex", "block grid", "inline grid", "block table", "inline table",
+		"block list-item", "inline list-item", "flow list-item", "flow-root list-item",
+		"block flow list-item", "inline flow list-item", "block flow-root list-item", "inline flow-root list-item",
+	}, v)
 }
 
 // WithoutHiddenQuoteImages removes image sources in explicitly hidden subtrees
@@ -41,10 +64,16 @@ func WithoutHiddenQuoteImages(src string) string {
 						if d.prop != "display" && d.prop != "visibility" {
 							continue
 						}
+						v := strings.ToLower(strings.Join(strings.Fields(d.value), " "))
+						// CSS ignores invalid values; they must not erase a
+						// preceding hidden declaration, even with !important.
+						if !quoteVisibilityValue(d.prop, v) {
+							continue
+						}
 						if important[d.prop] && !d.important {
 							continue
 						}
-						values[d.prop] = strings.ToLower(strings.TrimSpace(d.value))
+						values[d.prop] = v
 						important[d.prop] = d.important
 					}
 				}

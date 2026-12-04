@@ -13,6 +13,10 @@ func TestQuotedImageEffectiveVisibility(t *testing.T) {
 	}{
 		{"matched inline hidden", `<style>img{color:red}</style><img style="visibility:hidden" src="cid:x">`, false},
 		{"stylesheet hidden", `<style>.secret{visibility:hidden}</style><img class="secret" src="cid:x">`, false},
+		{"invalid display fallback", `<img style="display:none;display:nonsense" src="cid:x">`, false},
+		{"invalid visibility fallback", `<img style="visibility:hidden;visibility:nonsense" src="cid:x">`, false},
+		{"invalid important visibility", `<style>img{visibility:hidden}</style><img style="visibility:nonsense!important" src="cid:x">`, false},
+		{"invalid important display", `<img style="display:none;display:nonsense!important" src="cid:x">`, false},
 		{"display override", `<img style="display:none;display:block" src="cid:x">`, true},
 		{"display important", `<img style="display:none!important;display:block" src="cid:x">`, false},
 		{"visibility override", `<img style="visibility:hidden;visibility:visible" src="cid:x">`, true},
