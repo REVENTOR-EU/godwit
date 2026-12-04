@@ -155,6 +155,9 @@ func (s *Service) NewDraft(ctx context.Context, accountID int64, mode string, so
 		return Draft{}, err
 	}
 	if mode == "reply" || mode == "reply_all" || mode == "forward" {
+		if _, err := s.copyQuoteImages(ctx, d, accountID); err != nil {
+			return Draft{}, errors.Join(err, s.deleteDraft(context.WithoutCancel(ctx), d.ID))
+		}
 		if err := s.adoptSimpleLoginReply(ctx, d.ID, sourceMessageID); err != nil {
 			return Draft{}, errors.Join(err, s.deleteDraft(context.WithoutCancel(ctx), d.ID))
 		}

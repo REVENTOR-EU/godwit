@@ -349,6 +349,7 @@ function Compose({
   const [fromProgram, setFromProgram] = useState(state.fromProgram); // ADR 0043: check before sending
   const [signature, setSignature] = useState(sigOf(state));
   const [quote, setQuote] = useState(state.quote);
+  const [quoteHtml, setQuoteHtml] = useState(state.quoteHtml ?? "");
   const [showQuote, setShowQuote] = useState(false);
   const [attachments, setAttachments] = useState<Attachment[]>(state.attachments);
   const [tooLarge, setTooLarge] = useState<string[]>([]);
@@ -480,6 +481,7 @@ function Compose({
       setFromProgram(l.fromProgram);
       setSignature(sigOf(l));
       setQuote(l.quote);
+      setQuoteHtml(l.quoteHtml ?? "");
       setAttachments(l.attachments);
       if ("images" in l) addImages(l.images);
       setSavedAt(fmt(new Date(l.updatedAt)));
@@ -915,6 +917,7 @@ function Compose({
         setFromProgram(l.fromProgram);
         setSignature(sigOf(l));
         setQuote(l.quote);
+        setQuoteHtml(l.quoteHtml ?? "");
         setAttachments(l.attachments);
         addImages(l.images);
       });
@@ -997,7 +1000,17 @@ function Compose({
             />
             {t("compose.quote.show")}
           </Button>
-          {showQuote && <div className="mt-2 whitespace-pre-wrap border-l-2 pl-3">{quote}</div>}
+          {showQuote &&
+            (quoteHtml ? (
+              <iframe
+                title={t("compose.quote.show")}
+                sandbox=""
+                className="mt-2 h-80 w-full border-l-2 pl-3"
+                srcDoc={`<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"></head><body>${quoteHtml}</body></html>`}
+              />
+            ) : (
+              <div className="mt-2 whitespace-pre-wrap border-l-2 pl-3">{quote}</div>
+            ))}
         </div>
       )}
     </>

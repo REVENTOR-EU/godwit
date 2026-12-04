@@ -92,7 +92,10 @@ type ComposeState struct {
 	// Quote is read-only plain text. SignatureHTML is the signature as
 	// sanitized HTML, its images as data: URLs (core.SignatureShown), ""
 	// for none: the page shows it as is, read-only.
-	Quote         string `json:"quote"`
+	Quote string `json:"quote"`
+	// QuoteHTML is read-only sanitized HTML, with draft-scoped images as
+	// validated raster data URLs and links made inert. Quote is its text fallback.
+	QuoteHTML     string `json:"quoteHtml,omitempty"`
 	SignatureHTML string `json:"signatureHtml"`
 	// Attachments are the draft's files, its images in the body not among
 	// them; Images are those images as data: URLs by Content-ID, for showing

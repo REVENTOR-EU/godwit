@@ -151,6 +151,22 @@ async function pickAccount(email: string) {
   await userEvent.click(screen.getByRole("button", { name: "发件账户" }));
 }
 
+test("shows the sanitized quoted HTML and embedded images in an isolated preview", async () => {
+  const quoteHtml = '<p style="color:red">Receipt</p><img src="data:image/png;base64,AAAA">';
+  vi.mocked(api.load).mockResolvedValue({ ...state, quoteHtml });
+  render(<ComposePage />);
+  await body();
+  await userEvent.click(screen.getByRole("button", { name: "显示引用的原邮件（助手只读）" }));
+  const preview = screen.getByTitle("显示引用的原邮件（助手只读）");
+  expect(preview.tagName).toBe("IFRAME");
+  expect(preview).toHaveAttribute("sandbox", "");
+  expect(preview.getAttribute("srcdoc")).toContain(quoteHtml);
+  expect(preview.getAttribute("srcdoc")).toContain(
+    "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+  );
+  expect(document.querySelector('img[src^="data:"]')).toBeNull();
+});
+
 test("loads the draft", async () => {
   render(<ComposePage />);
   expect(await body()).toHaveValue("正文");

@@ -298,10 +298,25 @@ func (p *ComposePage) Load(ctx context.Context) (ComposeState, error) {
 	if !d.ScheduledFor.IsZero() {
 		out.ScheduledFor = d.ScheduledFor.UnixMilli()
 	}
-	if out.Images, err = draftImageURLs(ctx, svc, d.ID, mail.CIDs(editable)); err != nil {
+	if out.Images, err = draftImageURLs(ctx, svc, d.ID, append(mail.CIDs(editable), mail.CIDs(s.quote)...)); err != nil {
 		return ComposeState{}, err
 	}
+	// Render the quote with draft-scoped local images only. The reader
+	// sanitizer makes links inert and validates raster data URLs; it never
+	// loads remote resources. The stored quote remains CID-based.
+	out.QuoteHTML = quoteShown(s.quote, out.Images)
 	return out, nil
+}
+
+func quoteShown(quote string, images map[string]string) string {
+	local := mail.ReplaceImages(quote, func(src string) string {
+		if strings.HasPrefix(src, "cid:") {
+			return images[strings.TrimPrefix(src, "cid:")]
+		}
+		return ""
+	})
+	safe, _, _ := mail.Sanitize(mail.StripMarkers(local), nil, false)
+	return safe
 }
 
 func draftImageURLs(ctx context.Context, svc Service, draftID int64, cids []string) (map[string]string, error) {

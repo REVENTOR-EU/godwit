@@ -47,9 +47,6 @@ func InlineStyles(src string) string {
 	if len(src) > maxInlineInputBytes {
 		return src
 	}
-	if !strings.Contains(strings.ToLower(src), "<style") {
-		return src
-	}
 	doc, err := html.Parse(strings.NewReader(src))
 	if err != nil {
 		return src
@@ -118,9 +115,6 @@ func InlineStyles(src string) string {
 				}
 			}
 		}
-	}
-	if len(rules) == 0 {
-		return src
 	}
 	slices.SortStableFunc(rules, func(a, b inlineRule) int {
 		for i := range a.sel.specificity {
