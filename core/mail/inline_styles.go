@@ -69,14 +69,20 @@ func InlineStyles(src string) string {
 		}
 		return a.order - b.order
 	})
+	steps := 0
+	over := false
 	walkNodes(doc, func(n *html.Node) {
-		if n.Type != html.ElementNode || n.DataAtom == atom.Style {
+		if over || n.Type != html.ElementNode || n.DataAtom == atom.Style {
 			return
 		}
 		var applied []string
 		for _, r := range rules {
-			if r.sel.matches(n) {
+			if r.sel.matches(n, &steps) {
 				applied = append(applied, r.decls)
+			}
+			if steps > maxInlineSteps {
+				over = true
+				return
 			}
 		}
 		if len(applied) == 0 {
@@ -87,6 +93,9 @@ func InlineStyles(src string) string {
 		}
 		setAttr(n, "style", strings.Join(applied, " "))
 	})
+	if over { // too much to match: the quote goes unstyled, as before, not slow
+		return src
+	}
 	var sb strings.Builder
 	if err := html.Render(&sb, doc); err != nil {
 		return src
@@ -234,11 +243,19 @@ func (c compound) matches(n *html.Node) bool {
 }
 
 // matches reports whether n is selected, matching from the subject outwards.
-func (s selector) matches(n *html.Node) bool {
-	return s.matchFrom(len(s.compounds)-1, n)
+func (s selector) matches(n *html.Node, steps *int) bool {
+	return s.matchFrom(len(s.compounds)-1, n, steps)
 }
 
-func (s selector) matchFrom(i int, n *html.Node) bool {
+// maxInlineSteps bounds the work of matching one mail's selectors (compound
+// tests): a hostile sheet of long descendant selectors over a deep document
+// would otherwise take minutes.
+const maxInlineSteps = 10_000_000
+
+func (s selector) matchFrom(i int, n *html.Node, steps *int) bool {
+	if *steps++; *steps > maxInlineSteps {
+		return false
+	}
 	if !s.compounds[i].matches(n) {
 		return false
 	}
@@ -246,10 +263,10 @@ func (s selector) matchFrom(i int, n *html.Node) bool {
 		return true
 	}
 	if s.combinators[i-1] == '>' {
-		return n.Parent != nil && s.matchFrom(i-1, n.Parent)
+		return n.Parent != nil && s.matchFrom(i-1, n.Parent, steps)
 	}
 	for p := n.Parent; p != nil; p = p.Parent {
-		if s.matchFrom(i-1, p) {
+		if s.matchFrom(i-1, p, steps) {
 			return true
 		}
 	}

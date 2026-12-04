@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/godwit-email/godwit/core/mail"
 	"github.com/stretchr/testify/assert"
@@ -67,4 +68,19 @@ func TestQuoteHTMLStillDropsUnsafeStyles(t *testing.T) {
 	assert.NotContains(t, q, "tracker.example")
 	assert.NotContains(t, q, "position")
 	assert.NotContains(t, q, "url(")
+}
+
+// A sheet of long descendant selectors over a deep document is bounded: the
+// quote is not styled, and not slow.
+func TestInlineStylesHostileSheetIsBounded(t *testing.T) {
+	var css strings.Builder
+	for range 3000 {
+		css.WriteString("div div div div .c td{color:red}\n")
+	}
+	src := "<style>" + css.String() + "</style>" + strings.Repeat("<div>", 400) +
+		strings.Repeat(`<table><tr><td class="cx">a</td></tr></table>`, 2000) + strings.Repeat("</div>", 400)
+	start := time.Now()
+	got := mail.InlineStyles(src)
+	assert.Less(t, time.Since(start), 10*time.Second)
+	assert.Equal(t, src, got, "given up on: returned as is")
 }
