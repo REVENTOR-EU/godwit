@@ -53,6 +53,35 @@ func TestInlineStylesSpecificity(t *testing.T) {
 	assert.Contains(t, got, `style="color:blue;color:red;color:green;"`, "lowest specificity first")
 }
 
+func TestInlineStylesIDOutranksManyClasses(t *testing.T) {
+	got := compact(mail.InlineStyles(`<style>#x{color:blue}` + strings.Repeat(`.a`, 11) + `{color:red}</style><p id="x" class="a">x</p>`))
+	assert.Contains(t, got, `style="color:red;color:blue;"`)
+}
+
+func TestQuoteStylesImportantCascade(t *testing.T) {
+	tests := []struct{ name, css, attrs, want string }{
+		{"sheet important over id", `p{color:red!important}#x{color:blue}`, `id="x"`, `color:blue;color:red`},
+		{"sheet important over inline", `p{color:red!important}`, `style="color:blue"`, `color:blue;color:red`},
+		{"inline important over sheet", `p{color:red!important}`, `style="color:blue!important"`, `color:red;color:blue`},
+		{"important specificity", `#x{color:blue!important}p{color:red!important}`, `id="x"`, `color:red;color:blue`},
+		{"important source order", `p{color:red!important}p{color:blue!important}`, ``, `color:red;color:blue`},
+		{"shorthand beats inline longhand", `p{margin:1px!important}`, `style="margin-left:2px"`, `margin-left:2px;margin:1px`},
+		{"longhand beats inline shorthand", `p{margin-left:1px!important}`, `style="margin:2px"`, `margin:2px;margin-left:1px`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			q := mail.QuoteHTMLIn(&mail.Parsed{HTML: `<style>` + tt.css + `</style><p ` + tt.attrs + `>x</p>`}, "en")
+			assert.Contains(t, compact(q), tt.want)
+			assert.NotContains(t, q, "!important")
+		})
+	}
+}
+
+func TestQuoteHTMLKeepsBodyStyles(t *testing.T) {
+	q := mail.QuoteHTMLIn(&mail.Parsed{HTML: `<html><head><style>body{color:red;font-family:Arial}</style></head><body><p>x</p></body></html>`}, "en")
+	assert.Contains(t, compact(q), `<divstyle="color:red;font-family:Arial"><p>x</p></div>`)
+}
+
 func TestQuoteHTMLKeepsStylesheetFormatting(t *testing.T) {
 	q := mail.QuoteHTMLIn(&mail.Parsed{From: "a@example.org", HTML: `<style>.h{font-size:28px;color:#123456}</style><p class="h">Hello</p>`}, "en")
 	q = compact(q)
@@ -68,6 +97,21 @@ func TestQuoteHTMLStillDropsUnsafeStyles(t *testing.T) {
 	assert.NotContains(t, q, "tracker.example")
 	assert.NotContains(t, q, "position")
 	assert.NotContains(t, q, "url(")
+}
+
+func TestInlineStylesFallsBackOnResourceLimits(t *testing.T) {
+	tests := []struct{ name, src string }{
+		{"aggregate sheets", strings.Repeat(`<style>/*`+strings.Repeat("x", 20000)+`*/p{color:red}</style>`, 14) + `<p>x</p>`},
+		{"selector expansion", `<style>` + strings.Repeat(`p,`, 5000) + `p{color:red}</style><p>x</p>`},
+		{"long compound", `<style>` + strings.Repeat(`.a`, 10000) + `{color:red}</style><p class="a">x</p>`},
+		{"deep selector", `<style>` + strings.Repeat(`div `, 100) + `p{color:red}</style><p>x</p>`},
+		{"many nodes", `<style>p{color:red}</style>` + strings.Repeat(`<p>x</p>`, 30000)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.True(t, tt.src == mail.InlineStyles(tt.src), "expected unchanged source on budget exhaustion")
+		})
+	}
 }
 
 // A sheet of long descendant selectors over a deep document is bounded: the

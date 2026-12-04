@@ -1,12 +1,32 @@
 package mail
 
 import (
+	"io"
 	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 )
+
+const (
+	maxInlineInputBytes    = 2 << 20
+	maxInlineOutputBytes   = 4 << 20
+	maxInlineNodes         = 20000
+	maxInlineSelectors     = 3000
+	maxInlineSelectorBytes = 1024
+	maxInlineSelectorDepth = 32
+	maxInlineClasses       = 32
+)
+
+type inlineWriter struct{ b strings.Builder }
+
+func (w *inlineWriter) Write(p []byte) (int, error) {
+	if len(p) > maxInlineOutputBytes-w.b.Len() {
+		return 0, io.ErrShortWrite
+	}
+	return w.b.Write(p)
+}
 
 // A quoted mail goes through SanitizeCompose, which has no <style> and no
 // classes: the formatting a received mail takes from its stylesheet (nearly
@@ -24,6 +44,9 @@ import (
 // element's own declarations, which win as they do in a browser. src is
 // returned as is when it does not parse.
 func InlineStyles(src string) string {
+	if len(src) > maxInlineInputBytes {
+		return src
+	}
 	if !strings.Contains(strings.ToLower(src), "<style") {
 		return src
 	}
@@ -31,95 +54,178 @@ func InlineStyles(src string) string {
 	if err != nil {
 		return src
 	}
+	var nodes []*html.Node
+	for n := doc; n != nil; {
+		nodes = append(nodes, n)
+		if len(nodes) > maxInlineNodes {
+			return src
+		}
+		if n.FirstChild != nil {
+			n = n.FirstChild
+			continue
+		}
+		for n != nil && n.NextSibling == nil {
+			n = n.Parent
+		}
+		if n != nil {
+			n = n.NextSibling
+		}
+	}
 	var rules []inlineRule
-	total := 0
-	walkNodes(doc, func(n *html.Node) {
+	total, cssBytes, selectorCount := 0, 0, 0
+	for _, n := range nodes {
 		if n.Type != html.ElementNode || n.DataAtom != atom.Style {
-			return
+			continue
 		}
 		if m, _ := attr(n, "media"); strings.TrimSpace(m) != "" && !strings.EqualFold(strings.TrimSpace(m), "all") {
-			return
+			continue
 		}
 		text := nodeText(n)
-		if len(text) > maxCSSBytes {
-			text = text[:maxCSSBytes]
+		cssBytes += len(text)
+		if cssBytes > maxCSSBytes {
+			return src
 		}
 		for _, r := range parseSheet(text) {
-			if r.at != "" || total >= maxCSSRules {
+			total++
+			if total > maxCSSRules {
+				return src
+			}
+			if r.at != "" {
 				continue
 			}
-			decls := plainDeclarations(r.decls)
-			if decls == "" {
+			selectorCount += strings.Count(r.prelude, ",") + 1
+			if selectorCount > maxInlineSelectors {
+				return src
+			}
+			normal, important := plainDeclarations(r.decls)
+			if normal == "" && important == "" {
 				continue
 			}
 			for _, sel := range strings.Split(r.prelude, ",") {
+				if len(sel) > maxInlineSelectorBytes {
+					return src
+				}
 				if s, ok := parseSelector(sel); ok {
-					rules = append(rules, inlineRule{sel: s, decls: decls, order: total})
+					if len(s.compounds) > maxInlineSelectorDepth {
+						return src
+					}
+					for _, c := range s.compounds {
+						if len(c.classes) > maxInlineClasses {
+							return src
+						}
+					}
+					rules = append(rules, inlineRule{sel: s, normal: normal, important: important, order: total})
 				}
 			}
-			total++
 		}
-	})
+	}
 	if len(rules) == 0 {
 		return src
 	}
 	slices.SortStableFunc(rules, func(a, b inlineRule) int {
-		if a.sel.specificity != b.sel.specificity {
-			return a.sel.specificity - b.sel.specificity
+		for i := range a.sel.specificity {
+			if a.sel.specificity[i] != b.sel.specificity[i] {
+				return a.sel.specificity[i] - b.sel.specificity[i]
+			}
 		}
 		return a.order - b.order
 	})
 	steps := 0
-	over := false
-	walkNodes(doc, func(n *html.Node) {
-		if over || n.Type != html.ElementNode || n.DataAtom == atom.Style {
-			return
+	outputBytes := len(src)
+	for _, n := range nodes {
+		if n.Type != html.ElementNode || n.DataAtom == atom.Style {
+			continue
 		}
-		var applied []string
+		var normal, important []string
+		matched := false
+		styleBytes := 0
 		for _, r := range rules {
 			if r.sel.matches(n, &steps) {
-				applied = append(applied, r.decls)
+				if len(r.normal)+len(r.important) > maxInlineOutputBytes-outputBytes-styleBytes {
+					return src
+				}
+				styleBytes += len(r.normal) + len(r.important)
+				matched = true
+				normal = append(normal, r.normal)
+				important = append(important, r.important)
 			}
 			if steps > maxInlineSteps {
-				over = true
-				return
+				return src
 			}
 		}
-		if len(applied) == 0 {
-			return
+		if !matched {
+			continue
 		}
-		if own, ok := attr(n, "style"); ok && strings.TrimSpace(own) != "" {
-			applied = append(applied, strings.TrimSpace(own))
+		own, hasOwn := attr(n, "style")
+		if hasOwn && strings.TrimSpace(own) != "" {
+			parsed := parseSheet("x{" + own + "}")
+			if len(parsed) != 1 {
+				return src
+			}
+			n, i := plainDeclarations(parsed[0].decls)
+			if len(n)+len(i) > maxInlineOutputBytes-outputBytes-styleBytes {
+				return src
+			}
+			styleBytes += len(n) + len(i)
+			normal = append(normal, n)
+			important = append(important, i)
 		}
-		setAttr(n, "style", strings.Join(applied, " "))
-	})
-	if over { // too much to match: the quote goes unstyled, as before, not slow
-		return src
+		style := strings.Join(append(normal, important...), "")
+		outputBytes += len(style)
+		if outputBytes > maxInlineOutputBytes {
+			return src
+		}
+		if hasOwn && !strings.HasSuffix(strings.TrimSpace(own), ";") {
+			style = strings.TrimSuffix(style, ";")
+		}
+		setAttr(n, "style", style)
 	}
-	var sb strings.Builder
+	// Compose keeps body children, not the body wrapper. Carry its resolved
+	// styles on an inner wrapper so message-wide font/color/layout survives.
+	for _, n := range nodes {
+		if n.Type == html.ElementNode && n.DataAtom == atom.Body {
+			if style, ok := attr(n, "style"); ok && style != "" {
+				w := &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div,
+					Attr: []html.Attribute{{Key: "style", Val: style}}}
+				for n.FirstChild != nil {
+					c := n.FirstChild
+					n.RemoveChild(c)
+					w.AppendChild(c)
+				}
+				n.AppendChild(w)
+				delAttr(n, "style")
+			}
+		}
+	}
+	var sb inlineWriter
 	if err := html.Render(&sb, doc); err != nil {
 		return src
 	}
-	return sb.String()
+	return sb.b.String()
 }
 
-// plainDeclarations is ds as style-attribute text: the allowed properties with
-// plain values (!important dropped: the sheet's rank is kept by order).
-func plainDeclarations(ds []cssDecl) string {
-	var b strings.Builder
+// plainDeclarations partitions declarations by importance, preserving their
+// order. Emitting all important declarations last preserves shorthand/longhand
+// interactions even after the compose sanitizer removes !important.
+func plainDeclarations(ds []cssDecl) (string, string) {
+	var normal, important strings.Builder
 	for _, d := range ds {
 		if !cssAllowed[d.prop] || !safeValue(d.value) {
 			continue
 		}
+		b := &normal
+		if d.important {
+			b = &important
+		}
 		b.WriteString(d.prop + ":" + d.value + ";")
 	}
-	return b.String()
+	return normal.String(), important.String()
 }
 
 type inlineRule struct {
-	sel   selector
-	decls string
-	order int
+	sel               selector
+	normal, important string
+	order             int
 }
 
 // selector is a chain of compounds, the last the subject; combinators[i]
@@ -127,7 +233,7 @@ type inlineRule struct {
 type selector struct {
 	compounds   []compound
 	combinators []byte
-	specificity int
+	specificity [3]int // IDs, classes, types; compared lexicographically
 }
 
 type compound struct {
@@ -191,19 +297,19 @@ func parseSelector(s string) (selector, bool) {
 			switch c {
 			case '.':
 				cur.classes = append(cur.classes, word[1:])
-				sel.specificity += 10
+				sel.specificity[1]++
 			case '#':
 				if cur.id != "" {
 					return sel, false
 				}
 				cur.id = word[1:]
-				sel.specificity += 100
+				sel.specificity[0]++
 			default:
 				if cur.tag != "" || len(cur.classes) > 0 || cur.id != "" {
 					return sel, false
 				}
 				cur.tag = strings.ToLower(word)
-				sel.specificity++
+				sel.specificity[2]++
 			}
 		default: // attribute, pseudo, *, sibling combinators, escapes…
 			return sel, false
@@ -218,7 +324,22 @@ func parseSelector(s string) (selector, bool) {
 	return sel, true
 }
 
-func (c compound) matches(n *html.Node) bool {
+func (c compound) matches(n *html.Node, steps *int) bool {
+	// attr scans the node's attributes. Charge both potential lookups before
+	// scanning so long irrelevant attribute lists cannot evade the work cap.
+	scans := 0
+	if c.id != "" {
+		scans++
+	}
+	if len(c.classes) > 0 {
+		scans++
+	}
+	cost := len(n.Attr) * scans
+	if cost > maxInlineSteps-*steps {
+		*steps = maxInlineSteps + 1
+		return false
+	}
+	*steps += cost
 	if n.Type != html.ElementNode {
 		return false
 	}
@@ -232,6 +353,12 @@ func (c compound) matches(n *html.Node) bool {
 	}
 	if len(c.classes) > 0 {
 		have, _ := attr(n, "class")
+		cost := len(have) * (len(c.classes) + 1)
+		if cost > maxInlineSteps-*steps {
+			*steps = maxInlineSteps + 1
+			return false
+		}
+		*steps += cost
 		fields := strings.Fields(have)
 		for _, want := range c.classes {
 			if !slices.Contains(fields, want) {
@@ -250,13 +377,13 @@ func (s selector) matches(n *html.Node, steps *int) bool {
 // maxInlineSteps bounds the work of matching one mail's selectors (compound
 // tests): a hostile sheet of long descendant selectors over a deep document
 // would otherwise take minutes.
-const maxInlineSteps = 10_000_000
+const maxInlineSteps = 1_000_000
 
 func (s selector) matchFrom(i int, n *html.Node, steps *int) bool {
 	if *steps++; *steps > maxInlineSteps {
 		return false
 	}
-	if !s.compounds[i].matches(n) {
+	if !s.compounds[i].matches(n, steps) {
 		return false
 	}
 	if i == 0 {
@@ -268,6 +395,9 @@ func (s selector) matchFrom(i int, n *html.Node, steps *int) bool {
 	for p := n.Parent; p != nil; p = p.Parent {
 		if s.matchFrom(i-1, p, steps) {
 			return true
+		}
+		if *steps > maxInlineSteps {
+			return false
 		}
 	}
 	return false
