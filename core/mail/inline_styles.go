@@ -43,7 +43,11 @@ func (w *inlineWriter) Write(p []byte) (int, error) {
 // written into the style attribute of each element they apply to, before the
 // element's own declarations, which win as they do in a browser. src is
 // returned as is when it does not parse.
-func InlineStyles(src string) string {
+func InlineStyles(src string) string { return inlineStyles(src, false) }
+
+// preserveVisibility is only used by the quote-image projection, before hidden
+// sources are removed. It does not widen the compose sanitizer's whitelist.
+func inlineStyles(src string, preserveVisibility bool) string {
 	if len(src) > maxInlineInputBytes {
 		return src
 	}
@@ -94,7 +98,7 @@ func InlineStyles(src string) string {
 			if selectorCount > maxInlineSelectors {
 				return src
 			}
-			normal, important := plainDeclarations(r.decls)
+			normal, important := plainDeclarations(r.decls, preserveVisibility)
 			if normal == "" && important == "" {
 				continue
 			}
@@ -156,7 +160,7 @@ func InlineStyles(src string) string {
 			if len(parsed) != 1 {
 				return src
 			}
-			n, i := plainDeclarations(parsed[0].decls)
+			n, i := plainDeclarations(parsed[0].decls, preserveVisibility)
 			if len(n)+len(i) > maxInlineOutputBytes-outputBytes-styleBytes {
 				return src
 			}
@@ -201,10 +205,10 @@ func InlineStyles(src string) string {
 // plainDeclarations partitions declarations by importance, preserving their
 // order. Emitting all important declarations last preserves shorthand/longhand
 // interactions even after the compose sanitizer removes !important.
-func plainDeclarations(ds []cssDecl) (string, string) {
+func plainDeclarations(ds []cssDecl, preserveVisibility bool) (string, string) {
 	var normal, important strings.Builder
 	for _, d := range ds {
-		if !cssAllowed[d.prop] || !safeValue(d.value) {
+		if (!cssAllowed[d.prop] && !(preserveVisibility && d.prop == "visibility")) || !safeValue(d.value) {
 			continue
 		}
 		b := &normal

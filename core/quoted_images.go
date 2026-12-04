@@ -45,7 +45,7 @@ func (s *Service) copyQuoteImages(ctx context.Context, d Draft, sourceAccount in
 		return d, nil
 	}
 	// The compose projection excludes references in scripts and disallowed elements.
-	projected := mail.SanitizeDraft(mail.WithoutHiddenQuoteImages(mail.InlineStyles(orig.HTML)), candidates)
+	projected := mail.ProjectQuoteImages(orig.HTML, candidates)
 	ids := mail.CIDs(projected)
 	if len(ids) == 0 {
 		return d, nil
