@@ -92,7 +92,7 @@ func QuoteHTML(orig *Parsed) string { return QuoteHTMLIn(orig, "") }
 
 // QuoteHTMLIn formats QuoteHTML with the attribution line in lang ("" or zh-Hans defaults to Simplified Chinese).
 func QuoteHTMLIn(orig *Parsed, lang string) string {
-	body := StripMarkers(SanitizeCompose(orig.HTML)) // the quoted mail's own markers are content
+	body := StripMarkers(SanitizeCompose(InlineStyles(orig.HTML))) // the quoted mail's own markers are content
 	if orig.HTML == "" {
 		body = strings.ReplaceAll(html.EscapeString(strings.ReplaceAll(orig.Text, "\r\n", "\n")), "\n", "<br>")
 	}
