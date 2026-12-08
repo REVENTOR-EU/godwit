@@ -11,6 +11,16 @@ import (
 
 // Service is the subset of the mail engine the web UI pages call.
 type Service interface {
+	ListCalDAVAccounts(ctx context.Context) ([]core.CalDAVAccount, error)
+	ListCalendarEvents(ctx context.Context, start, end time.Time, calendarIDs []int64, query string) ([]core.CalendarEvent, error)
+	SetCalendarEnabled(ctx context.Context, calendarID int64, enabled bool) error
+	SetCalDAVSyncInterval(ctx context.Context, caldavAccountID int64, intervalSec int) error
+	SyncCalDAVAccount(ctx context.Context, caldavAccountID int64) error
+	DiscoverAccountDAV(ctx context.Context, accountID int64) (core.DAVDiscoveryStatus, error)
+	UpdateCalDAVAuth(ctx context.Context, caldavAccountID int64, overrideURL, username, appPassword string) (core.CalDAVAccount, error)
+	CreateCalendarEvent(ctx context.Context, in core.CalendarEventInput) (core.CalendarEvent, error)
+	UpdateCalendarEvent(ctx context.Context, eventID int64, in core.CalendarEventInput) (core.CalendarEvent, error)
+	DeleteCalendarEvent(ctx context.Context, eventID int64) error
 	AddAttachmentAt(ctx context.Context, draftID, revision int64, srcPath string, inline bool) (core.DraftAttachment, int64, error)
 	AnswerQuestion(ctx context.Context, id int64, round int, answers [][]string) error
 	ApplyEditedProposal(ctx context.Context, approvalID int64, edited string) error

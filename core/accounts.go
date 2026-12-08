@@ -431,6 +431,9 @@ func (s *Service) AddAccount(ctx context.Context, in AccountInput) (Account, err
 	}
 	s.accountsChanged(0) // a new default account clears the old one's flag
 	s.startWorker(id)
+	if s.opts.AutoSync || davTestDiscoverer != nil {
+		go s.autoDiscoverAccountDAV(id)
+	}
 	return s.account(ctx, id)
 }
 

@@ -26,6 +26,7 @@ const (
 	MCPSendsChanged     = "mcp_sends.changed"     // godwit mcp's send requests waiting for the user changed
 	ImportProgress      = "import.progress"       // an .eml import into AccountID handled Done of Total files
 	AddressBooksChanged = "address_books.changed" // address books, collections, order or synced cards changed
+	CalendarsChanged    = "calendars.changed"     // CalDAV accounts, calendars or synced events changed
 	DraftsChanged       = "drafts.changed"        // a draft was created or deleted, or a program changed one (ADR 0043)
 	IdentitiesChanged   = "identities.changed"    // an account's 发件身份 were added, changed or removed (ADR 0047)
 	SimpleLoginChanged  = "simplelogin.changed"   // the SimpleLogin integration's settings, cached aliases or mailboxes changed (ADR 0053)

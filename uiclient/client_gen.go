@@ -209,6 +209,10 @@ func (cl *Client) CountUnrepliedToSummarize(ctx context.Context) (int, error) {
 	return call[int](cl, ctx, "CountUnrepliedToSummarize")
 }
 
+func (cl *Client) CreateCalendarEvent(ctx context.Context, in core.CalendarEventInput) (core.CalendarEvent, error) {
+	return call[core.CalendarEvent](cl, ctx, "CreateCalendarEvent", in)
+}
+
 func (cl *Client) CreateLabel(ctx context.Context, in core.LabelInput) (core.Label, error) {
 	return call[core.Label](cl, ctx, "CreateLabel", in)
 }
@@ -227,6 +231,10 @@ func (cl *Client) CreateSimpleLoginAlias(ctx context.Context, in core.SimpleLogi
 
 func (cl *Client) Delete(ctx context.Context, ids []int64) error {
 	return callErr(cl, ctx, "Delete", ids)
+}
+
+func (cl *Client) DeleteCalendarEvent(ctx context.Context, eventID int64) error {
+	return callErr(cl, ctx, "DeleteCalendarEvent", eventID)
 }
 
 func (cl *Client) DeleteConversation(ctx context.Context, id int64) error {
@@ -271,6 +279,10 @@ func (cl *Client) DetectProvider(ctx context.Context, email string) (auth.Provid
 
 func (cl *Client) DevPreviewSignInCode(ctx context.Context, messageID int64, link bool) error {
 	return callErr(cl, ctx, "DevPreviewSignInCode", messageID, link)
+}
+
+func (cl *Client) DiscoverAccountDAV(ctx context.Context, accountID int64) (core.DAVDiscoveryStatus, error) {
+	return call[core.DAVDiscoveryStatus](cl, ctx, "DiscoverAccountDAV", accountID)
 }
 
 func (cl *Client) DraftAttachmentFiles(ctx context.Context, draftID int64, attachmentIDs []int64) ([]core.DraftFile, error) {
@@ -411,6 +423,14 @@ func (cl *Client) ListAddressBooks(ctx context.Context) ([]core.AddressBook, err
 
 func (cl *Client) ListApprovals(ctx context.Context, conversationID int64) ([]core.Approval, error) {
 	return call[[]core.Approval](cl, ctx, "ListApprovals", conversationID)
+}
+
+func (cl *Client) ListCalDAVAccounts(ctx context.Context) ([]core.CalDAVAccount, error) {
+	return call[[]core.CalDAVAccount](cl, ctx, "ListCalDAVAccounts")
+}
+
+func (cl *Client) ListCalendarEvents(ctx context.Context, start time.Time, end time.Time, calendarIDs []int64, query string) ([]core.CalendarEvent, error) {
+	return call[[]core.CalendarEvent](cl, ctx, "ListCalendarEvents", start, end, calendarIDs, query)
 }
 
 func (cl *Client) ListConversations(ctx context.Context, kind string) ([]core.Conversation, error) {
@@ -833,6 +853,14 @@ func (cl *Client) SetAddressBookCollectionEnabled(ctx context.Context, collectio
 	return callErr(cl, ctx, "SetAddressBookCollectionEnabled", collectionID, enabled)
 }
 
+func (cl *Client) SetCalDAVSyncInterval(ctx context.Context, caldavAccountID int64, intervalSec int) error {
+	return callErr(cl, ctx, "SetCalDAVSyncInterval", caldavAccountID, intervalSec)
+}
+
+func (cl *Client) SetCalendarEnabled(ctx context.Context, calendarID int64, enabled bool) error {
+	return callErr(cl, ctx, "SetCalendarEnabled", calendarID, enabled)
+}
+
 func (cl *Client) SetConversationModel(ctx context.Context, id int64, ref string, effort string) error {
 	return callErr(cl, ctx, "SetConversationModel", id, ref, effort)
 }
@@ -993,6 +1021,10 @@ func (cl *Client) SyncAddressBook(ctx context.Context, id int64) error {
 	return callErr(cl, ctx, "SyncAddressBook", id)
 }
 
+func (cl *Client) SyncCalDAVAccount(ctx context.Context, caldavAccountID int64) error {
+	return callErr(cl, ctx, "SyncCalDAVAccount", caldavAccountID)
+}
+
 func (cl *Client) SyncNow(ctx context.Context, accountID int64) error {
 	return callErr(cl, ctx, "SyncNow", accountID)
 }
@@ -1095,6 +1127,14 @@ func (cl *Client) UpdateAccount(ctx context.Context, id int64, p core.AccountPat
 
 func (cl *Client) UpdateAddressBookAuth(ctx context.Context, id int64, password string, oauthFlowID string, client core.OAuthClient) (core.AddressBook, error) {
 	return call[core.AddressBook](cl, ctx, "UpdateAddressBookAuth", id, password, oauthFlowID, client)
+}
+
+func (cl *Client) UpdateCalDAVAuth(ctx context.Context, caldavAccountID int64, overrideURL string, username string, appPassword string) (core.CalDAVAccount, error) {
+	return call[core.CalDAVAccount](cl, ctx, "UpdateCalDAVAuth", caldavAccountID, overrideURL, username, appPassword)
+}
+
+func (cl *Client) UpdateCalendarEvent(ctx context.Context, eventID int64, in core.CalendarEventInput) (core.CalendarEvent, error) {
+	return call[core.CalendarEvent](cl, ctx, "UpdateCalendarEvent", eventID, in)
 }
 
 func (cl *Client) UpdateIdentity(ctx context.Context, id int64, p core.IdentityPatch) (core.Identity, error) {

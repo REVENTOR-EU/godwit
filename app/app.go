@@ -179,6 +179,7 @@ const (
 	PageOnboarding
 	PageKit // dev builds only
 	PageContacts
+	PageCalendar
 )
 
 // Route is where the App is.
@@ -316,11 +317,12 @@ type App struct {
 	closeErr    error  // why
 	closeAnyway func() // closes after all
 
-	witView    ui.NativeWebView                                  // the Wit page; nil before SetWitPage
-	witOpen    func(conv int64) (version int64)                  // tells the Wit page the route's conversation
-	witCreated func(conv int64) (version int64)                  // the same, for the conversation its Ask made
-	witAsk     func(query string, quoted ...core.MessageSummary) // hands a question, quoting mail, to the Wit page, which asks it
-	arrival    core.SummaryArrival                               // 收到就总结's state, read with the tasks (refreshTasks)
+	witView      ui.NativeWebView                                  // the Wit page; nil before SetWitPage
+	calendarView ui.NativeWebView                                  // the Calendar page; nil before SetCalendarPage
+	witOpen      func(conv int64) (version int64)                  // tells the Wit page the route's conversation
+	witCreated   func(conv int64) (version int64)                  // the same, for the conversation its Ask made
+	witAsk       func(query string, quoted ...core.MessageSummary) // hands a question, quoting mail, to the Wit page, which asks it
+	arrival      core.SummaryArrival                               // 收到就总结's state, read with the tasks (refreshTasks)
 
 	link     string // the link waiting for confirmation
 	linkOpen bool   // the link dialog shows
@@ -377,7 +379,7 @@ func New(d Deps) *App {
 	a.saveSettings = a.svc.SetSettings
 	a.writes = newWriteQueue(a)
 	a.mail = newMailPage(a)
-	a.pages = map[Page]pageView{PageMail: a.mail, PageWit: newAskPage(a), PageSettings: newSettingsPage(a), PageContacts: newContactsPage(a)}
+	a.pages = map[Page]pageView{PageMail: a.mail, PageWit: newAskPage(a), PageSettings: newSettingsPage(a), PageContacts: newContactsPage(a), PageCalendar: newCalendarPage(a)}
 	a.pages[PageOnboarding] = newOnboarding(a, false)
 	a.pages[PageKit] = &kitPage{}
 	a.dev = d.Dev

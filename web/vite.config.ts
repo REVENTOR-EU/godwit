@@ -56,6 +56,7 @@ export default defineConfig({
         reader: fileURLToPath(new URL("reader.html", import.meta.url)),
         signature: fileURLToPath(new URL("signature.html", import.meta.url)),
         about: fileURLToPath(new URL("about.html", import.meta.url)),
+        calendar: fileURLToPath(new URL("calendar.html", import.meta.url)),
       },
     },
   },

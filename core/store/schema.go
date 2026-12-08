@@ -1129,6 +1129,62 @@ var Migrations = [][]string{{
 	// When an alias last sent through Godwit, kept across refreshes: the
 	// From menu lists the aliases used last.
 	`CREATE TABLE simplelogin_sent (alias TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
+}, {
+	// CalDAV accounts, calendars, events (with RRULE and raw .ics), and extended
+	// CardDAV vCard fields (phones, notes, raw_vcard) for bidirectional sync.
+	`CREATE TABLE IF NOT EXISTS caldav_accounts (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+		name TEXT NOT NULL DEFAULT '',
+		url TEXT NOT NULL DEFAULT '',
+		auth_type TEXT NOT NULL DEFAULT 'password',
+		username TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'ok',
+		status_detail TEXT NOT NULL DEFAULT '',
+		discovery_method TEXT NOT NULL DEFAULT '',
+		sync_interval_sec INTEGER NOT NULL DEFAULT 900,
+		last_synced_at INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL DEFAULT 0
+	)`,
+	`CREATE UNIQUE INDEX IF NOT EXISTS caldav_accounts_account ON caldav_accounts(account_id) WHERE account_id IS NOT NULL`,
+	`CREATE TABLE IF NOT EXISTS calendars (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		caldav_account_id INTEGER NOT NULL REFERENCES caldav_accounts(id) ON DELETE CASCADE,
+		href TEXT NOT NULL,
+		name TEXT NOT NULL DEFAULT '',
+		description TEXT NOT NULL DEFAULT '',
+		color TEXT NOT NULL DEFAULT '',
+		enabled INTEGER NOT NULL DEFAULT 1,
+		read_only INTEGER NOT NULL DEFAULT 0,
+		sync_token TEXT NOT NULL DEFAULT '',
+		UNIQUE(caldav_account_id, href)
+	)`,
+	`CREATE TABLE IF NOT EXISTS calendar_events (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		calendar_id INTEGER NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+		uid TEXT NOT NULL,
+		href TEXT NOT NULL,
+		etag TEXT NOT NULL DEFAULT '',
+		summary TEXT NOT NULL DEFAULT '',
+		description TEXT NOT NULL DEFAULT '',
+		location TEXT NOT NULL DEFAULT '',
+		start_at INTEGER NOT NULL DEFAULT 0,
+		end_at INTEGER NOT NULL DEFAULT 0,
+		all_day INTEGER NOT NULL DEFAULT 0,
+		timezone TEXT NOT NULL DEFAULT '',
+		rrule TEXT NOT NULL DEFAULT '',
+		status TEXT NOT NULL DEFAULT 'CONFIRMED',
+		organizer TEXT NOT NULL DEFAULT '',
+		attendees_json TEXT NOT NULL DEFAULT '[]',
+		raw_ics TEXT NOT NULL DEFAULT '',
+		updated_at INTEGER NOT NULL DEFAULT 0,
+		UNIQUE(calendar_id, href)
+	)`,
+	`CREATE INDEX IF NOT EXISTS calendar_events_range ON calendar_events(calendar_id, start_at, end_at)`,
+	`CREATE INDEX IF NOT EXISTS calendar_events_uid ON calendar_events(uid)`,
+	`ALTER TABLE address_book_cards ADD COLUMN phones_json TEXT NOT NULL DEFAULT '[]'`,
+	`ALTER TABLE address_book_cards ADD COLUMN notes TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE address_book_cards ADD COLUMN raw_vcard TEXT NOT NULL DEFAULT ''`,
 }}
 
 // HistoryRowsVersion is the schema version that keeps a conversation's

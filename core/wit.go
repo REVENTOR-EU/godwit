@@ -53,7 +53,9 @@ var askTools = []string{
 	"list_skills", "use_skill", "read_skill_file", "create_skill", "get_account_profile", "create_draft",
 	"move_to_trash", "archive_mail", "mark_as_spam", "mark_as_read", "mark_as_unread",
 	"star_mail", "unstar_mail", "unsubscribe", "get_all_links", "open_link_in_browser",
-	"reply_to_mail", "forward_mail", "list_drafts", "get_draft", "edit_draft", "delete_draft", "set_reply_deadline", proposeRuleTool, listRulesTool, askQuestionTool,
+	"reply_to_mail", "forward_mail", "list_drafts", "get_draft", "edit_draft", "delete_draft", "set_reply_deadline",
+	"list_calendar_events", "check_availability", "create_calendar_event",
+	proposeRuleTool, listRulesTool, askQuestionTool,
 }
 
 const (
@@ -287,6 +289,7 @@ func (s *Service) registerAskTools() {
 			"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": maxSearchResult},
 		}, "query"),
 		s.witSearchContacts)
+	s.registerCalendarWitTools(read)
 	read("get_message", "Read one mail by its id (a mail the tools returned).", object(map[string]any{"id": intProp}, "id"), s.getMessage)
 	read("read_attachment", "Read the text of one attachment by its attachment id (listed with the mail): PDF, Word, Excel, PowerPoint, CSV, HTML or plain text. Images and archives are not readable.",
 		object(map[string]any{"id": intProp}, "id"), s.readAttachment)

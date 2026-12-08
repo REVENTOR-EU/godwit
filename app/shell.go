@@ -659,7 +659,7 @@ func (a *App) contextBar(c *ui.Context) {
 				ui.Row(c).Width(width+gap).Shrink(0).AlignItems(ui.Center).Translate(visible-width, 0).
 					Padding(0, sidebarInset(c), 0, th.Space(3)).Disabled(a.sidebarHidden).Children(func() {
 					switch a.route.Page {
-					case PageMail, PageContacts, PageWit:
+					case PageMail, PageContacts, PageWit, PageCalendar:
 						a.pageSwitch(c)
 					case PageSettings:
 						if sp, ok := a.pages[PageSettings].(*settingsPage); ok {
@@ -813,7 +813,7 @@ func (a *App) body(c *ui.Context) {
 			return
 		}
 		top := th.Space(3)
-		if a.route.Page == PageMail || a.route.Page == PageWit || a.route.Page == PageContacts || splitChrome() {
+		if a.route.Page == PageMail || a.route.Page == PageWit || a.route.Page == PageContacts || a.route.Page == PageCalendar || splitChrome() {
 			top = 0 // the page switch (or splitChrome's context bar) sits right above
 		}
 		// Keep the sidebar's layout at its full width while it slides out of the clipped pane.
@@ -906,13 +906,14 @@ func panelRadius(c *ui.Context) float32 {
 	return r
 }
 
-// pageSwitch is the Mail / Contacts / Wit switch at the top of their sidebars.
+// pageSwitch is the Mail / Contacts / Calendar / Wit switch at the top of their sidebars.
 func (a *App) pageSwitch(c *ui.Context) ui.Element {
-	routes := []Route{{Page: PageMail, View: core.View{Unified: "inbox"}}, {Page: PageContacts}, {Page: PageWit}}
+	routes := []Route{{Page: PageMail, View: core.View{Unified: "inbox"}}, {Page: PageContacts}, {Page: PageCalendar}, {Page: PageWit}}
 	sel := slices.IndexFunc(routes, func(r Route) bool { return r.Page == a.route.Page })
 	return kit.Tabs(c, &sel, kit.TabsOpts{}, []kit.TabItem{
 		{Icon: "mail", Label: i18n.T("shell.nav.mail")},
 		{Icon: "contacts", Label: i18n.T("shell.nav.contacts")},
+		{Icon: "calendar", Label: "Calendar"},
 		{Icon: "sparkles", Label: i18n.T("shell.nav.wit")},
 	}).OnChange(func() { a.navigate(routes[sel]) })
 }

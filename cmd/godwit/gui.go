@@ -286,6 +286,8 @@ func gui(ctx context.Context, dataDir, open string) int {
 		Toast: func(kind, text string) { onApp(func(a *app.App) { a.WitToast(kind, text) }) },
 	})
 	mygo.Bind(webui.NewWitPage(wit))
+	calPage := webui.NewCalendarPage(nil)
+	mygo.Bind(calPage)
 	reader := webui.NewReader(roles, readerDeps(roles, onApp, func(id int) *bodyView { return plat.bodies[id] }))
 	mygo.Bind(webui.NewReaderPage(reader))
 	// The image proxy: remote images of a body load from godwit-img: URLs.
@@ -359,6 +361,7 @@ func gui(ctx context.Context, dataDir, open string) int {
 				wit.SetService(client)
 				reader.SetService(client)
 				sig.SetService(client)
+				calPage.SetService(client)
 				uiLang := "" // keep the database preference authoritative over MyGo's saved locale
 				err = stErr
 				start := func() {
@@ -457,6 +460,17 @@ func gui(ctx context.Context, dataDir, open string) int {
 						witView, witOrigin = v, a.WitOrigin
 						a.SetWitPage(v, wit.SetConversation, wit.SetCreated)
 						a.SetWitAsk(wit.Handoff)
+					}
+					if cv, err := win.NewWebView(pageViewOptions(runtime.GOOS)); err != nil {
+						log.Printf("the Calendar page: %v", err)
+					} else if err := loadAfterSetup(func() {
+						lockPage(cv.Page())
+					}, func() error { return cv.Page().LoadURL(calendarURL(opts.Vibrancy != mygo.VibrancyNone)) }, func() {
+						cv.Destroy()
+					}); err != nil {
+						log.Printf("the Calendar page: %v", err)
+					} else {
+						a.SetCalendarPage(cv)
 					}
 					mc = &mainClose{
 						action: func(expired bool) closeAction {
@@ -836,4 +850,11 @@ func witURL(material bool) string {
 		return "/wit.html?material"
 	}
 	return "/wit.html"
+}
+
+func calendarURL(material bool) string {
+	if material {
+		return "/calendar.html?material"
+	}
+	return "/calendar.html"
 }
